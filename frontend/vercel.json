@@ -1,18 +1,18 @@
 {
   "rewrites": [
-    {
-      "source": "/api/health",
-      "destination": "https://learnai-api.onrender.com/health"
-    },
-    {
-      "source": "/api/:path*",
-      "destination": "https://learnai-api.onrender.com/api/:path*"
-    },
-    {
-      "source": "/(.*)",
-      "destination": "/index.html"
-    }
-  ],
+  {
+    "source": "/api/health",
+    "destination": "https://studiora-backend.onrender.com/health"
+  },
+  {
+    "source": "/api/:path*",
+    "destination": "https://studiora-backend.onrender.com/api/:path*"
+  },
+  {
+    "source": "/(.*)",
+    "destination": "/index.html"
+  }
+],
   "headers": [
     {
       "source": "/(.*)",
