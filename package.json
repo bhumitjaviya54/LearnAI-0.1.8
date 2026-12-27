@@ -1,0 +1,19 @@
+{
+  "name": "learnai",
+  "version": "0.1.8",
+  "type": "module",
+  "private": true,
+  "engines": {
+    "node": ">=22.16.0"
+  },
+  "scripts": {
+    "setup": "node scripts/setup.js",
+    "dev": "node scripts/dev.js",
+    "build": "node scripts/build.js",
+    "start": "node scripts/start.js",
+    "test": "node --test scripts/frontend-state.test.js && npm --prefix backend test",
+    "test:browser": "npm --prefix backend run test:browser",
+    "check:gemini": "npm --prefix backend run check:gemini",
+    "check:mail": "npm --prefix backend run check:mail"
+  }
+}

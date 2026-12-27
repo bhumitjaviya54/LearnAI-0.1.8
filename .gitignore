@@ -1,0 +1,15 @@
+node_modules/
+.env*
+!.env.example
+dist/
+coverage/
+*.log
+*.pem
+*.pdf
+.DS_Store
+.vscode/
+.cache/
+
+frontend/public/cmaps/
+frontend/public/standard_fonts/
+frontend/public/wasm/

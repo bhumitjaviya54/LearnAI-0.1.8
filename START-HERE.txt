@@ -1,0 +1,83 @@
+LearnAI 0.1.8 | Windows quick start
+
+For Vercel and Render, start with DEPLOY.md. Remove frontend/vercel.json
+from your old GitHub checkout before adding this release. Keep vercel.ts.
+
+1. Stop LearnAI with Ctrl+C. Extract the entire ZIP into a fresh folder.
+   Open that folder in VS Code. Use Node.js 24 and run this from the project root.
+
+   npm pkg get version
+   npm run setup
+
+   The version must say 0.1.8. If it does not, open the newly extracted folder.
+   Stop older servers on port 5000 before starting this one.
+
+2. Upgrading from 0.1.4, 0.1.5 0.1.6 or 0.1.7 with working Google and email settings? Copy your
+   existing backend/.env into the new backend folder after setup, then skip
+   to step 5. Keep this file private.
+
+   For a new installation, edit backend/.env. Copy your previous LearnAI MONGO_URI, JWT_SECRET,
+   GEMINI_API_KEY and GEMINI_MODEL into the matching lines. Keep the same
+   database name to retain your existing users, PDFs and study materials.
+   Setup generates a new JWT_SECRET for fresh installations.
+
+3. In https://console.cloud.google.com/auth/clients create a Web application
+   client for LearnAI. Add both Authorized JavaScript origins, without a final slash.
+
+   http://localhost:5000
+   http://localhost:5173
+
+   Save the client. Copy its Client ID ending in .apps.googleusercontent.com
+   to GOOGLE_CLIENT_ID in backend/.env. You do not need a client secret.
+
+4. Choose one email provider in backend/.env.
+
+   For Brevo on Render Free, set MAIL_PROVIDER=brevo, BREVO_API_KEY and
+   BREVO_FROM as explained in DEPLOY.md. Keep secrets on the backend.
+
+   For Resend, use MAIL_PROVIDER=resend and set RESEND_API_KEY and RESEND_FROM
+   as explained in DEPLOY.md.
+
+   For local Gmail SMTP, set MAIL_PROVIDER=smtp and enable
+   2-Step Verification and create a new app password for LearnAI at
+   https://myaccount.google.com/apppasswords if your account supports it.
+   Update the existing lines in backend/.env. Replace the example address.
+
+   SMTP_HOST=smtp.gmail.com
+   SMTP_PORT=587
+   SMTP_USER=your-address@gmail.com
+   SMTP_PASS=your_new_app_password_without_spaces
+   SMTP_FROM=your-address@gmail.com
+
+   Keep the default CLIENT_URL=http://localhost:5173 for local use. With npm start,
+   the server automatically uses http://localhost:5000 for local reset links.
+   For a hosted site, set CLIENT_URL to the exact public HTTPS frontend origin.
+   Never publish .env files or put API keys and email credentials in the frontend.
+
+5. Save backend/.env. Check mail configuration and start the app.
+
+   npm run check:mail
+   npm start
+
+   Open http://localhost:5000/login and leave the terminal running.
+   Check for LearnAI v0.1.8, Forgot password?, OR and Continue with Google.
+   If you see an older page, press Ctrl+Shift+R and check which terminal
+   owns port 5000. The new server prints its version at startup.
+   Use Forgot password? with your registered email to test delivery.
+   A local link opens on the machine running the app. See README.md for the complete guide and troubleshooting.
+
+6. Check registration and sign-in with a new email address.
+
+   On the login page, an unused Google address should be asked to register.
+   Click Create an account. Enter your details or choose Continue with
+   Google here. Choose and confirm a LearnAI password. Click Create account.
+   Log out. Sign in with the same email and LearnAI password. If you linked
+   Google, you can also sign in with Google directly.
+
+   Previously created accounts still exist. Anyone with an older Google-only
+   account can use Forgot password? to set a LearnAI password.
+
+7. Open Quizzes and choose Create quiz. Select a PDF with explanatory text.
+   Leave Topic blank for the first test. If only some questions pass the
+   PDF checks, the quiz opens with those questions and shows the count.
+   If none pass, change the topic or document in the open form and retry.
