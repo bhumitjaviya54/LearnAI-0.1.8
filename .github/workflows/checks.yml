@@ -15,7 +15,8 @@ jobs:
             frontend/package-lock.json
             backend/package-lock.json
       - run: node --test scripts/frontend-state.test.js
+      - run: npm ci --prefix frontend
       - run: npm ci && npm test
         working-directory: backend
-      - run: npm ci && npm run build
+      - run: npm run build
         working-directory: frontend

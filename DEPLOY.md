@@ -1,10 +1,10 @@
-# Deploy LearnAI 0.1.8 on Vercel and Render
+# Deploy LearnAI 0.1.9 on Vercel and Render
 
 The browser uses the Vercel address for the site and its API. Vercel forwards /api requests to Render. Render runs the Express server, reads PDFs, connects to MongoDB Atlas and calls Gemini and your selected email provider. The app stores PDFs and study records in MongoDB. No new storage service is required.
 
 ## 1. Update GitHub
 
-Extract the ZIP into a fresh folder and keep your old project as a backup. Commit the source files with the `backend` and `frontend` folders at the repository root. If updating an existing checkout, **remove the old frontend/vercel.json**. This release uses `frontend/vercel.ts` and Vercel accepts only one configuration file. Keep `.gitignore`. Exclude `.env`, `node_modules`, `dist`, uploaded PDFs and credentials.
+Extract the ZIP into a fresh folder and keep your old project as a backup. Commit the source files with the `backend` and `frontend` folders at the repository root. If updating an existing checkout, **remove any old frontend/vercel.ts**. This release uses `frontend/vercel.json` and Vercel accepts only one configuration file. Keep `.gitignore`. Exclude `.env`, `node_modules`, `dist`, uploaded PDFs and credentials.
 
 ## 2. Set up password reset email
 
@@ -12,11 +12,11 @@ Extract the ZIP into a fresh folder and keep your old project as a backup. Commi
 
 1. In Brevo, open **Settings → Senders, domains, IPs**. Add and verify the sender address you want to use for password resets. Follow Brevo's domain authentication steps for a domain you control. Use the exact sender email as `BREVO_FROM`. Keep tracking off for password reset links.
 2. Under **SMTP & API → API keys**, generate a restricted API key. Set **Transactional email** to **All** and leave every other permission at **None**. Copy the secret once into your password manager. Never commit the key or share it in screenshots. Use an API key here, not an SMTP key.
-3. Add the three email settings in the Render table below. If switching from SMTP or Resend, change the existing `MAIL_PROVIDER` value to `brevo`. This is required even if both Brevo fields are present. Leave the other providers' credentials out of a new service.
+3. Add the three email settings in the Render table below. If switching from SMTP or Resend, change the existing `MAIL_PROVIDER` value to `brevo`. An explicit selection prevents legacy settings from taking priority. Leave the other providers' credentials out of a new service.
 4. Use the Vercel production origin for `CLIENT_URL`. For example, `https://learnai-studiora.vercel.app` is correct only if that is your site. Do not include /login. The reset link will open this site.
 5. After deployment test a registered email you own. A successful request in the browser is deliberately generic. Check the transactional logs in Brevo and your inbox to verify delivery. Open the newest link within 15 minutes, reset once and sign in with the new password. Check spam and sender verification if necessary. If Brevo reports unauthorized IPs, compare the request against your Render outbound ranges. Check for revoked or inactive keys and rotate the key on Render if needed.
 
-The email API uses HTTPS and requires no SMTP port. If email is not ready yet, a manual deployment can omit the Brevo credentials. Password recovery will stay unavailable until they are added.
+The email API uses HTTPS and requires no SMTP port. If email is not ready yet, a manual deployment can omit the Brevo credentials. Manual signup, email changes, notifications and recovery require working email.
 
 ### Other providers
 
@@ -63,16 +63,15 @@ In [Vercel](https://vercel.com/new), import the same repository. Pick **frontend
 
 | Vercel variable | Value |
 | --- | --- |
-| RENDER_API_ORIGIN | Your Render HTTPS service origin, e.g. `https://my-study-api.onrender.com`, without `/api` |
 | VITE_API_BASE_URL | `/api` |
 
-Set these before deployment. Use your real onrender.com hostname. This version validates the origin when evaluating the Vercel config. The relative API path keeps the session cookie on the site the user visits. Redeploy Vercel after any change to either value. If you enable preview builds, use an isolated test backend and database for previews.
+Both rewrites in `frontend/vercel.json` point to `https://studiora-backend.onrender.com`. If you use a different service, edit both destinations. RENDER_API_ORIGIN is unused. The relative API path keeps the session cookie on the site the user visits. Redeploy Vercel after any API configuration change. If you enable preview builds, use an isolated test backend and database for previews.
 
 ## 5. Finish connecting the sites
 
 1. Copy the stable production URL from Vercel. Set Render's `CLIENT_URL` to exactly that HTTPS origin, without a path, and redeploy Render. This is the base for reset links and the allowed browser origin. Never leave the temporary setup value active.
 2. Add that same origin to the Web client in [Google Cloud → Clients](https://console.cloud.google.com/auth/clients) under **Authorized JavaScript origins**. For public sign-in, configure the appropriate external audience and publishing status. Keep your localhost origins if you still develop locally.
-3. Visit `/api/health` on the Vercel site. Expect `OK`. Open `/login` and check for v0.1.8. Register an account you control and try signing in again, including Google if configured.
+3. Visit `/api/health` on the Vercel site. Expect `OK`. Open `/login` and check for v0.1.9. Register an account you control and try signing in again, including Google if configured.
 4. Choose **Forgot password?** for your registered address. Check Brevo's transactional logs and your inbox. Open the link, change your password and sign in. The app displays the same acknowledgement for unknown addresses and known addresses. It does not prove delivery.
 5. Upload a small searchable PDF, read it, try a question and submit a quiz. Refresh to check that data persists.
 
@@ -81,9 +80,9 @@ Set these before deployment. Use your real onrender.com hostname. This version v
 | Symptom | Check |
 | --- | --- |
 | Render fails to start | Atlas network access, database credentials, HTTPS CLIENT_URL, JWT_SECRET and Node version |
-| API works on Render but Vercel shows HTML or a 404 | Confirm the frontend root, remove any old vercel.json, check RENDER_API_ORIGIN and redeploy |
+| API works on Render but Vercel shows HTML or a 404 | Confirm the frontend root, keep only vercel.json, check the two rewrite destinations and redeploy |
 | Sign-in returns 403 | Match CLIENT_URL to the exact site currently open. A preview URL differs from production |
 | Mail unavailable | Check MAIL_PROVIDER, BREVO_API_KEY, BREVO_FROM and domain verification. Render Free blocks the usual SMTP ports |
 | Slow first visit or AI timeout | Free Render services sleep after inactivity. Open the health URL and wait for the service to wake. Vercel limits external rewrites to 120 seconds. Check existing results before retrying and use a smaller PDF or topic for long jobs |
 
-Provider references include [Render free services](https://render.com/docs/free), [outbound addresses](https://render.com/docs/outbound-ip-addresses), [Vercel configuration](https://vercel.com/docs/project-configuration/vercel-ts), [Vercel limits](https://vercel.com/docs/limits), [Brevo send email](https://developers.brevo.com/reference/send-transac-email), [Resend send email](https://resend.com/docs/api-reference/emails/send-email) and [Resend errors](https://resend.com/docs/api-reference/errors).
+Provider references include [Render free services](https://render.com/docs/free), [outbound addresses](https://render.com/docs/outbound-ip-addresses), [Vercel configuration](https://vercel.com/docs/project-configuration/vercel-json), [Vercel limits](https://vercel.com/docs/limits), [Brevo send email](https://developers.brevo.com/reference/send-transac-email), [Resend send email](https://resend.com/docs/api-reference/emails/send-email) and [Resend errors](https://resend.com/docs/api-reference/errors).

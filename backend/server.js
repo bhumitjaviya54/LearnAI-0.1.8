@@ -23,7 +23,7 @@ const server = app.listen(env.PORT, '0.0.0.0', (error) => {
     process.exit(1)
   }
   console.log('LearnAI v' + pkg.version + (env.SERVE_WEB ? ' running at ' + env.CLIENT_URL : ' API listening on port ' + env.PORT))
-  console.log('Password reset email:', mailProvider(), mailReady() ? 'configured' : 'unavailable, check sender and credentials')
+  console.log('Account email (verification, reset and alerts):', mailProvider(), mailReady() ? 'configured' : 'unavailable, check sender and credentials')
   console.log('Google sign-in configuration: ' + (env.GOOGLE_CLIENT_ID ? 'client ID set' : 'missing GOOGLE_CLIENT_ID in backend/.env'))
 })
 for (const signal of ['SIGTERM', 'SIGINT'])

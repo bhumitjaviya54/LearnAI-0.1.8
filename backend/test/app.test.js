@@ -5,8 +5,14 @@ import { MongoMemoryReplSet } from 'mongodb-memory-server-core'
 import mongoose from 'mongoose'
 import request from 'supertest'
 import sharp from 'sharp'
+import nodemailer from 'nodemailer'
 import { pdf, stubGemini } from './fixtures.js'
 import { batches, retrieve } from '../services/retrieve.js'
+let letter
+async function verified(email) {
+  await agent().post('/api/auth/registration-code').send({ email }).expect(204)
+  return { ...user, email, emailCode: letter.text.match(/^\d{8}$/m)[0] }
+}
 let db, app, stub, models
 before(async () => {
   db = await MongoMemoryReplSet.create({
@@ -20,6 +26,7 @@ before(async () => {
     },
   })
   Object.assign(process.env, {
+    MAIL_PROVIDER: 'smtp', SMTP_HOST: 'mail.example.org', SMTP_USER: 'test', SMTP_PASS: 'fake', SMTP_FROM: 'test@example.org',
     NODE_ENV: 'test',
     SERVE_WEB: '0',
     JWT_SECRET: randomBytes(32).toString('hex'),
@@ -30,6 +37,7 @@ before(async () => {
     TRUST_PROXY: '0',
     MAX_PDF_MB: '2',
   })
+  nodemailer.createTransport = () => ({ async sendMail(m) { letter = m; return { accepted: [m.to] } } })
   app = (await import('../app.js')).default
   models = await import('../models/index.js')
   await (await import('../config/index.js')).connect()
@@ -77,7 +85,7 @@ test('Learning lifecycle', async (t) => {
       .expect(403)
     const r = await a
       .post(auth + 'register')
-      .send(user)
+      .send(await verified(user.email))
       .expect(201)
     assert.match(r.headers['set-cookie'][0], /HttpOnly/)
     oldCookie = r.headers['set-cookie'][0].split(';')[0]
@@ -85,7 +93,7 @@ test('Learning lifecycle', async (t) => {
     await a.get(auth + 'profile').expect(200)
     await b
       .post(auth + 'register')
-      .send({ ...user, email: user.email.toUpperCase() })
+      .send(await verified(user.email.toUpperCase()))
       .expect(409, { message: 'You are already registered' })
     await b
       .post(auth + 'login')
@@ -93,7 +101,7 @@ test('Learning lifecycle', async (t) => {
       .expect(401)
     await b
       .post(auth + 'register')
-      .send({ ...user, email: 'other@example.org' })
+      .send(await verified('other@example.org'))
       .expect(201)
     const empty = (await a.get('/api/dashboard/overview').expect(200)).body
     assert.equal(empty.documents + empty.cards + empty.quizzes + empty.average + empty.attempts, 0)
@@ -335,7 +343,7 @@ test('Only the configured Gemini model can receive new requests, and older histo
   const client = agent()
   const registration = await client
     .post('/api/auth/register')
-    .send({ ...user, email: 'upgrade@example.org' })
+    .send(await verified('upgrade@example.org'))
     .expect(201)
   assert.equal(registration.body.aiReady, true)
   assert.equal(registration.body.aiModel, 'gemini-test-model')
@@ -393,7 +401,7 @@ test('Only the configured Gemini model can receive new requests, and older histo
 
 test('Only verified questions are stored, timed and scored on short quizzes', async (t) => {
   const c = agent()
-  await c.post('/api/auth/register').send({ ...user, email: 'short-quiz@example.org' }).expect(201)
+  await c.post('/api/auth/register').send(await verified('short-quiz@example.org')).expect(201)
   const doc = await c.post('/api/documents/upload').attach('file', await pdf(), 'short.pdf').expect(201)
   const settings = { documentId: doc.body._id, difficulty: 'Medium', count: 10 }
   t.after(() => { delete stub.quizLimit })

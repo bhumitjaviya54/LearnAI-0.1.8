@@ -110,7 +110,9 @@ test('Google registration, photo replacement and subsequent login preserve the s
 })
 test('Existing account requires a password to connect Google and preserves its password login', async () => {
   const c = client()
-  const old = await client().post(url + 'register').send(creds).expect(201)
+  await c.post(url + 'registration-code').send(creds).expect(204)
+  const emailCode = inbox.pop().text.match(/^\d{8}$/m)[0]
+  const old = await client().post(url + 'register').send({ ...creds, emailCode }).expect(201)
   await client().post(url + 'login').send({ ...creds, password: 'wrong-pass' }).expect(401)
   const credential = await issue(c)
   const confirm = await c.post(url + 'google').send({ credential }).expect(200)
@@ -143,9 +145,11 @@ test('One-time email links hide account existence, expire, invalidate prior sess
   await c.get(url + 'profile').expect(401)
   await client().post(url + 'login').send(creds).expect(401)
   await client().post(url + 'login').send({ email: creds.email, password: next.newPassword }).expect(200)
+  assert.match(inbox[1].subject, /password changed/)
+  assert.ok(!inbox[1].text.includes(next.newPassword))
   await forgot(creds.email)
   await User.updateOne({ email: creds.email }, { $set: { resetExpires: new Date(0) } })
-  await client().post(url + 'reset-password').send({ ...next, token: inbox[1].text.split('#')[1].slice(0, 64) }).expect(400)
+  await client().post(url + 'reset-password').send({ ...next, token: inbox[2].text.split('#')[1].slice(0, 64) }).expect(400)
 })
 test('Pre-upgrade Google-only user can set a password by email', async () => {
   const email = 'legacy@example.org'

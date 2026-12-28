@@ -3,15 +3,17 @@ import { Link } from 'react-router-dom'
 import { ArrowRight, Sun, Moon } from 'lucide-react'
 import { motion } from 'framer-motion'
 import { Brand, Button, Password, Icon } from '../components/UI'
+import EmailCode from '../components/EmailCode'
 import { useApp } from '../context/AppContext'
 import { api } from '../services/api'
-import GoogleSignIn from '../components/GoogleSignIn'
+import GoogleSignIn, { consumeGoogleChallenge } from '../components/GoogleSignIn'
 import tutor from '../assets/tutor.svg'
 export default function Auth({ mode = 'login' }) {
   const { setUser, dark, toggle } = useApp()
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
   const [link, setLink] = useState(null)
+  const [mailbox, setMailbox] = useState('')
   const [signup, setSignup] = useState(null)
   const [done, setDone] = useState(false)
   const register = mode === 'register'
@@ -28,7 +30,7 @@ export default function Auth({ mode = 'login' }) {
     : signup
     ? ['Finish registration', 'Confirm your name and choose a new LearnAI password. You can use Google or this password on your next visit.', 'Create account']
     : done && forgot
-    ? ['Check your inbox', 'If this email belongs to a LearnAI account, you’ll receive a link to set a password. It expires in 15 minutes. Check your spam folder too.']
+    ? ['Check your inbox', 'For registered addresses, look for a reset link in your inbox or spam folder. Use the newest link within 15 minutes. If nothing arrives, wait a minute before trying again.']
     : done && reset
     ? ['Password saved', 'You can now sign in with your email and new password.']
     : invalid
@@ -53,7 +55,7 @@ export default function Auth({ mode = 'login' }) {
       }
       const result = await api.post('/auth/google', { credential, password })
       if (result.confirmLink) setLink({ credential, email: result.email })
-      else setUser(result)
+      else { consumeGoogleChallenge(); setUser(result) }
     } catch (e) {
       setError(e.message)
     } finally {
@@ -78,7 +80,9 @@ export default function Auth({ mode = 'login' }) {
         }
         setDone(true)
       } else if (register) {
-        setUser(await api.post('/auth/register', signup ? { ...form, credential: signup.credential } : form))
+        const account = await api.post('/auth/register', signup ? { ...form, credential: signup.credential } : form)
+        if (signup) consumeGoogleChallenge()
+        setUser(account)
       } else {
         setUser(await api.post('/auth/login', form))
       }
@@ -153,6 +157,7 @@ export default function Auth({ mode = 'login' }) {
                 <input
                   name="email"
                   type="email"
+                  onChange={event => setMailbox(event.target.value.trim().toLowerCase())}
                   autoComplete="email"
                   defaultValue={signup?.email || ''}
                   readOnly={Boolean(signup)}
@@ -161,6 +166,7 @@ export default function Auth({ mode = 'login' }) {
                   required
                 />
               </label>
+              {register && !signup && <EmailCode key={mailbox} busy={busy} />}
               {!forgot && (
                 <Password
                   label={signup ? 'Choose a LearnAI password' : 'Password'}
@@ -193,7 +199,7 @@ export default function Auth({ mode = 'login' }) {
             {reset && !done && (error || invalid) &&
               <Link className="link text-sm text-center" to="/forgot-password">Request another link</Link>}
             {forgot && done && <button type="button" className="link text-sm" onClick={() => setDone(false)}>
-              Try another email
+              Request another link
             </button>}
             <Link className="link text-sm text-center" to="/login">Back to sign in</Link>
           </>}

@@ -28,9 +28,13 @@ export async function verifiedIdentity(credential, nonce) {
   return { sub: claims.sub, email: claims.email, name: claims.name, picture }
 }
 
-export const mailProvider = () => env.MAIL_PROVIDER === 'auto'
-  ? (env.RESEND_API_KEY || env.RESEND_FROM ? 'resend' : 'smtp')
-  : env.MAIL_PROVIDER
+export function mailProvider() {
+  if (env.MAIL_PROVIDER !== 'auto') return env.MAIL_PROVIDER
+  // Preserve configured providers on upgrades. Never switch on delivery failure.
+  if (env.RESEND_API_KEY || env.RESEND_FROM) return 'resend'
+  if (env.SMTP_USER || env.SMTP_PASS || env.SMTP_FROM) return 'smtp'
+  return env.BREVO_API_KEY || env.BREVO_FROM ? 'brevo' : 'smtp'
+}
 
 export function mailReady() {
   if (mailProvider() === 'brevo') {
@@ -64,6 +68,9 @@ async function sendBrevo(to, subject, text) {
       body: JSON.stringify({
         sender: { name: 'LearnAI', email: env.BREVO_FROM },
         to: [{ email: to }], subject, textContent: text,
+        tags: [subject === 'Choose a new LearnAI password' ? 'learnai-reset'
+          : subject === 'Verify your LearnAI email' ? 'learnai-verify'
+          : subject === 'Your LearnAI password changed' ? 'learnai-notice' : 'learnai-check'],
       }),
     })
   } catch {
@@ -72,10 +79,15 @@ async function sendBrevo(to, subject, text) {
   // Never log the response body. Provider errors can contain private addresses.
   const receipt = await response.json().catch(() => null)
   if (response.status === 429) throw new MailError('Check Brevo sending limits.')
-  if ([401, 403].includes(response.status))
-    throw new MailError('Check the Brevo API key, transactional email permissions and authorized IPs.')
+  if ([401, 403].includes(response.status)) {
+    const ipDenied = typeof receipt?.message === 'string' && /unauthori[zs]ed ip|unrecogn[iy][sz]ed ip|ip address/i.test(receipt.message)
+    throw new MailError('Brevo HTTP ' + response.status + (ipDenied
+      ? ' rejected the sending IP. Compare Brevo Security logs with Render outbound addresses.'
+      : ' denied access. Check the API key, transactional email permission and authorized IPs.'))
+  }
   if (response.status !== 201 || typeof receipt?.messageId !== 'string' || !receipt.messageId.trim())
-    throw new MailError('Brevo did not confirm acceptance. Check sender verification and transactional logs.')
+    throw new MailError('Brevo HTTP ' + response.status + ' did not confirm acceptance. Check sender verification and transactional logs.')
+  console.info('Brevo accepted transactional email.', { messageId: receipt.messageId.slice(0, 150) })
 }
 
 async function sendResend(to, subject, text) {
@@ -106,6 +118,24 @@ export async function resetMail(to, token) {
     'This link works once and expires in 15 minutes.',
     'If you did not request this email, you can ignore it. Your password will stay the same.',
   ].join('\n\n')
+  return sendMail(to, subject, text)
+}
+
+export function logMailFailure(kind, error) {
+  console.error(kind + ' email delivery failed.', error instanceof MailError ? error.message : 'Check mail settings and availability.')
+}
+
+export async function passwordNotice(email) {
+  if (!mailReady()) return
+  try {
+    await sendMail(email, 'Your LearnAI password changed',
+      'Your LearnAI password was changed. If this was not you, reset your password immediately at ' +
+      env.CLIENT_URL + '/forgot-password and secure your email account.')
+  } catch (e) { logMailFailure('Password notification', e) }
+}
+
+export async function sendMail(to, subject, text) {
+  if (!mailReady()) throw new MailError('Check mail configuration.')
   if (mailProvider() === 'brevo') return sendBrevo(to, subject, text)
   if (mailProvider() === 'resend') return sendResend(to, subject, text)
   const result = await transport().sendMail({ from: env.SMTP_FROM, to, subject, text })

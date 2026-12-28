@@ -1,7 +1,7 @@
-LearnAI 0.1.8 | Windows quick start
+LearnAI 0.1.9 | Windows quick start
 
-For Vercel and Render, start with DEPLOY.md. Remove frontend/vercel.json
-from your old GitHub checkout before adding this release. Keep vercel.ts.
+For Vercel and Render, start with DEPLOY.md. Remove frontend/vercel.ts
+from your old GitHub checkout before adding this release. Keep vercel.json.
 
 1. Stop LearnAI with Ctrl+C. Extract the entire ZIP into a fresh folder.
    Open that folder in VS Code. Use Node.js 24 and run this from the project root.
@@ -9,10 +9,10 @@ from your old GitHub checkout before adding this release. Keep vercel.ts.
    npm pkg get version
    npm run setup
 
-   The version must say 0.1.8. If it does not, open the newly extracted folder.
+   The version must say 0.1.9. If it does not, open the newly extracted folder.
    Stop older servers on port 5000 before starting this one.
 
-2. Upgrading from 0.1.4, 0.1.5 0.1.6 or 0.1.7 with working Google and email settings? Copy your
+2. Upgrading from 0.1.4, 0.1.5, 0.1.6, 0.1.7 or 0.1.8 with working Google and email settings? Copy your
    existing backend/.env into the new backend folder after setup, then skip
    to step 5. Keep this file private.
 
@@ -60,7 +60,7 @@ from your old GitHub checkout before adding this release. Keep vercel.ts.
    npm start
 
    Open http://localhost:5000/login and leave the terminal running.
-   Check for LearnAI v0.1.8, Forgot password?, OR and Continue with Google.
+   Check for LearnAI v0.1.9, Forgot password?, OR and Continue with Google.
    If you see an older page, press Ctrl+Shift+R and check which terminal
    owns port 5000. The new server prints its version at startup.
    Use Forgot password? with your registered email to test delivery.
@@ -70,7 +70,8 @@ from your old GitHub checkout before adding this release. Keep vercel.ts.
 
    On the login page, an unused Google address should be asked to register.
    Click Create an account. Enter your details or choose Continue with
-   Google here. Choose and confirm a LearnAI password. Click Create account.
+   Google here. For manual signup, select Send code and enter the 8 digits
+   from your inbox. Choose and confirm a LearnAI password. Click Create account.
    Log out. Sign in with the same email and LearnAI password. If you linked
    Google, you can also sign in with Google directly.
 

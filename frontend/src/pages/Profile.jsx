@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import toast from 'react-hot-toast'
 import { LogOut, LockKeyhole, Save } from 'lucide-react'
+import EmailCode from '../components/EmailCode'
 import { useApp } from '../context/AppContext'
 import { useLoad } from '../hooks/useLoad'
 import { Button, Password, Avatar, Heading, Wait, Progress } from '../components/UI'
@@ -79,7 +80,10 @@ export default function Profile() {
           </label>
           {user.googleLinked && <p className="fine">Connected to Google. Your uploaded picture takes priority.</p>}
           {email.trim().toLowerCase() !== user.email &&
-            <Password name="emailPassword" autoComplete="current-password" label="Confirm password to change email" />}
+            <>
+              <EmailCode key={email.trim().toLowerCase()} busy={!!busy} change />
+              <Password name="emailPassword" autoComplete="current-password" label="Confirm password to change email" />
+            </>}
           <Button icon={Save} busy={busy === 'profile'} disabled={!!busy}>
             Save changes
           </Button>

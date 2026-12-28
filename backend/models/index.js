@@ -150,3 +150,9 @@ export const Activity = define('Activity', {
   detail: text(500),
   quizId: { type: Schema.Types.ObjectId, ref: 'Quiz' },
 })
+
+// Pending verifications are separate from accounts. Only challenges have a TTL.
+export const MailChallenge = define('MailChallenge', {
+  key: { type: String, required: true, unique: true },
+  salt: String, proof: String, attempts: count, sent: Date, expires: Date,
+}, [[{ expires: 1 }, { expireAfterSeconds: 0 }]])

@@ -5,6 +5,7 @@ import { randomBytes } from 'node:crypto'
 import { once } from 'node:events'
 import assert from 'node:assert/strict'
 import express from 'express'
+import deployment from '../../frontend/vercel.json' with { type: 'json' }
 import mongoose from 'mongoose'
 import { chromium } from 'playwright-core'
 import { MongoMemoryReplSet } from 'mongodb-memory-server-core'
@@ -64,6 +65,13 @@ try {
     message = body.textContent
     return Response.json({ messageId: 'test-accepted' }, { status: 201 })
   }
+  // Serve the actual Vercel policy on HTML and assets, retaining Express for API calls.
+  const assets = express.static(frontend + 'dist')
+  site.use((req, res, next) => {
+    if (req.path.startsWith('/api/')) return next()
+    for (const { key, value } of deployment.headers[0].headers) res.set(key, value)
+    assets(req, res, () => res.sendFile(frontend + 'dist/index.html'))
+  })
   site.use(app)
   browser = await chromium.launch({
     executablePath: process.env.CHROMIUM_PATH || undefined,
@@ -74,7 +82,10 @@ try {
   await page.route('https://accounts.google.com/gsi/client', (route) => route.fulfill({
     contentType: 'application/javascript',
     body: `window.google = { accounts: { id: {
-      initialize(data) { this.settings = data },
+      initialize(data) {
+        if (this.settings) throw Error('Google initialized more than once')
+        this.settings = data
+      },
       renderButton(el, opts) {
         if (opts.text !== 'continue_with') throw Error('Wrong button')
         const btn = document.createElement('button')
@@ -88,6 +99,10 @@ try {
   }))
   const errors = []
   let deniedCount = 0, noQuestions = 0
+  page.on('console', msg => {
+    if (msg.type() === 'error' && /Content Security Policy|violates the following/i.test(msg.text()))
+      errors.push(msg.text())
+  })
   page.on('pageerror', (error) => errors.push(error.message))
   page.on('response', (r) => {
     if (r.status() === 422 && r.url() === origin + '/api/ai/generate-quiz') {
@@ -120,7 +135,13 @@ try {
     )
     assert.ok(overflow <= 0, 'Unexpected horizontal overflow of ' + overflow + ' pixels')
   }
+  let startupRequests = 0
+  await page.route(origin + '/api/auth/profile', route => ++startupRequests === 1 ? route.abort() : route.continue())
   await page.goto(origin + '/login')
+  await page.getByText(/retry automatically/).waitFor()
+  await button('Change theme')
+  await button('Change theme')
+  assert.equal(startupRequests, 2)
   await button('Continue with Google')
   await page.getByRole('alert').filter({ hasText: 'Create an account first' }).waitFor()
   assert.equal(deniedCount, 1)
@@ -131,6 +152,13 @@ try {
   await fill('name', 'Test Student')
   await fill('email', 'browser@example.org')
   await fill('password', 'browser_test_1')
+  await page.setViewportSize({ width: 360, height: 800 })
+  await width()
+  await button('Send code')
+  await page.getByText(/newest code/).waitFor()
+  await width()
+  await page.setViewportSize({ width: 1440, height: 960 })
+  await fill('emailCode', message.match(/^\d{8}$/m)[0])
   await fill('confirmPassword', 'browser_test_1')
   await button('Create account')
   await page.getByText('Quick actions').waitFor()
