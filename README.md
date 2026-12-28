@@ -1,8 +1,8 @@
-# LearnAI 0.1.8
+# LearnAI 0.1.9
 
 LearnAI is a PDF study workspace with a React frontend, an Express API and MongoDB storage. Google Gemini powers chat, summaries, concept explanations, flashcards and quiz creation. Grading, document reading and progress tracking run without an AI request.
 
-For public hosting, follow [Deploy on Vercel and Render](DEPLOY.md). Version 0.1.8 adds Brevo password resets over HTTPS. Existing Resend and local SMTP configurations still work. Vercel forwards API calls using RENDER_API_ORIGIN.
+For public hosting, follow [Deploy on Vercel and Render](DEPLOY.md). Version 0.1.9 verifies new email addresses, sends password change alerts and retries startup when the server is waking up. Read [the upgrade checklist](UPGRADE.md) before enabling registration.
 
 ## Install or update on Windows
 
@@ -15,7 +15,7 @@ For public hosting, follow [Deploy on Vercel and Render](DEPLOY.md). Version 0.1
 
 For development, use `npm run dev` instead. Open [localhost on port 5173](http://localhost:5173). Keep the default local `CLIENT_URL` and use localhost consistently. Run one mode at a time.
 
-## Upgrading from 0.1.4, 0.1.5 or 0.1.6
+## Upgrading an existing installation
 
 Keep your current database and backend configuration. All existing accounts remain registered, including any created automatically by the previous Google sign-in flow. An older Google-only user can set a LearnAI password through **Forgot password?**. To check first-time sign-in, use a Google address that has never been used with this database. Sign-in should ask you to register without creating an account.
 
@@ -24,7 +24,7 @@ Keep your current database and backend configuration. All existing accounts rema
 1. In [Google Cloud clients](https://console.cloud.google.com/auth/clients), select a project for LearnAI. Complete the Google Auth Platform branding and audience setup if prompted. If using a test audience, add the accounts you want to test.
 2. Create an OAuth client of type **Web application**. Add `http://localhost:5000` and `http://localhost:5173` under **Authorized JavaScript origins**. For hosting, also add the exact public frontend origin, including HTTPS. Do not include a route or trailing slash.
 3. In `backend/.env`, set `GOOGLE_CLIENT_ID` to the Web client ID ending in `.apps.googleusercontent.com`. The Google Identity Services popup uses a callback in the browser. No client secret or redirect URI is required for this flow. The Gemini key remains separate.
-4. Restart the server. Sign-in only opens existing accounts. New users must select **Create an account**. They can enter their details manually or choose **Continue with Google** on the registration page to fill in their name and verified email. In both cases they must choose and confirm a LearnAI password, then select **Create account**. This step opens their workspace.
+4. Restart the server. Sign-in only opens existing accounts. New users must select **Create an account**. They can enter their details manually or choose **Continue with Google** on the registration page to fill in their name and verified email. For manual registration, click **Send code** and enter the 8 digits delivered to that address. In both cases they must choose and confirm a LearnAI password, then select **Create account**. This step opens their workspace.
 5. On later visits, enter the registered email and LearnAI password or use the linked Google account. To link Google to an existing email-only account, choose **Continue with Google** on the sign-in page and confirm the current LearnAI password once. Use **Forgot password?** if necessary.
 6. The header and Profile page use the picture supplied by Google when available and fall back to initials. To replace it, use **Profile → Replace profile picture → Save changes**. Uploaded photos take priority across sign-ins. A Google-linked email is read-only. Changing the login email on an email-only account requires the current password.
 
@@ -38,7 +38,7 @@ For Resend, select `MAIL_PROVIDER=resend` and supply `RESEND_API_KEY` and `RESEN
 
 For local SMTP, choose `MAIL_PROVIDER=smtp`. Use [START-HERE.txt](START-HERE.txt) for the Gmail example. Set all five SMTP values in `backend/.env`. Use an SMTP provider that authorizes your sender address. Port 587 requires STARTTLS and port 465 uses TLS on connection. Gmail app passwords require [2-Step Verification and an eligible account](https://support.google.com/accounts/answer/185833). Use a new app password for this project. Keep all mail credentials on the server.
 
-The default `MAIL_PROVIDER=auto` uses Resend if either Resend setting is supplied, otherwise SMTP. A failed send never switches providers. Run `npm run check:mail` from the root. It checks Brevo or Resend configuration locally or verifies the SMTP connection and credentials. It sends no email and cannot confirm API access or inbox delivery. Restart the app after changes. To check actual delivery, choose **Forgot password?** on the sign-in screen, enter your registered email, and open the newest link in the inbox. Google-only accounts can also request a password link from Profile. This sets a LearnAI password and leaves the Google account password untouched.
+The default `MAIL_PROVIDER=auto` uses Resend if either Resend setting is supplied, then checks SMTP credentials, then Brevo fields. Explicitly set MAIL_PROVIDER for deployment. A failed send never switches providers. Run `npm run check:mail` from the root. It checks Brevo or Resend configuration locally or verifies the SMTP connection and credentials. It sends no email and cannot confirm API access or inbox delivery. Restart the app after changes. To check actual delivery, choose **Forgot password?** on the sign-in screen, enter your registered email, and open the newest link in the inbox. Google-only accounts can also request a password link from Profile. This sets a LearnAI password and leaves the Google account password untouched.
 
 - Reset links can be used once and expire in 15 minutes. The database stores a digest of the token. The token travels in the URL fragment and is removed from the browser address bar. If you refresh the reset page, reopen the original email link.
 - The app gives the same response for known and unknown addresses. Wait at least one minute between requests. A new link replaces the previous one. A password change or successful reset cancels existing reset links. A successful reset signs out existing sessions.
@@ -73,7 +73,7 @@ When fewer questions pass than requested, the quiz opens with the actual count. 
 
 ## Troubleshooting
 
-- **Login page looks outdated**. Stop the previous server. In the new root folder, `npm pkg get version` should print `"0.1.8"`. Run `npm start`, check the startup version and open [the login page](http://localhost:5000/login). Press Ctrl+Shift+R once. The form includes a version label, Forgot password?, an OR divider and Continue with Google. Missing Google settings leave the password reset link visible.
+- **Login page looks outdated**. Stop the previous server. In the new root folder, `npm pkg get version` should print `"0.1.9"`. Run `npm start`, check the startup version and open [the login page](http://localhost:5000/login). Press Ctrl+Shift+R once. The form includes a version label, Forgot password?, an OR divider and Continue with Google. Missing Google settings leave the password reset link visible.
 - **Google button disabled**. Set the Web application client ID in `backend/.env`, restart and reload. Check that your exact origin is registered in Google Cloud. If Google cannot load, check whether the browser blocked Google Identity Services.
 - **Previous build detected**. The launcher checks the source and generated files against a stamp written by the combined build. An old, changed or incomplete build triggers an automatic rebuild. If you need to rebuild manually, run `npm run build` from the top-level folder.
 
@@ -96,7 +96,7 @@ Google identity tests use test-only signing keys and simulated Google certificat
 
 For a single Render web service, use the repository root, Node 24, build command `npm ci --prefix backend --omit=dev && npm ci --prefix frontend --include=dev && npm run build` and start command `npm start`. Configure `NODE_ENV=production`, `TRUST_PROXY=1`, a unique random `JWT_SECRET` of at least 32 characters, `MONGO_URI`, `GEMINI_API_KEY` and `CLIENT_URL` set to the exact HTTPS site origin. Use `/health` as the health check. Allow the API host's outbound addresses in Atlas.
 
-For separate hosting, see [DEPLOY.md](DEPLOY.md). Use the included Render Blueprint or a manual backend web service and deploy the frontend to Vercel. Remove the previous `frontend/vercel.json` when updating an existing repository. This release uses `frontend/vercel.ts`.
+For separate hosting, see [DEPLOY.md](DEPLOY.md). Use the included Render Blueprint or a manual backend web service and deploy the frontend to Vercel. Keep the included `frontend/vercel.json` and remove any obsolete `frontend/vercel.ts`.
 
 ## API reference
 
@@ -104,7 +104,7 @@ Send the session cookie and `X-LearnAI: 1` on mutations. PDF uploads use multipa
 
 | API group | Routes relative to `/api` |
 | --- | --- |
-| Account | POST `/auth/register`, `/auth/login`, `/auth/logout` · GET or PUT `/auth/profile` · PUT `/auth/change-password` |
+| Account | POST `/auth/registration-code`, `/auth/change-email-code`, `/auth/register`, `/auth/login`, `/auth/logout` · GET or PUT `/auth/profile` · PUT `/auth/change-password` |
 | Google and recovery | GET `/auth/google/config` · POST `/auth/google/preview`, `/auth/google`, `/auth/forgot-password`, `/auth/reset-password` |
 | Documents | POST `/documents/upload` · GET `/documents` · GET or DELETE `/documents/:id` · GET `/documents/:id/file` · PATCH `/documents/:id/progress` |
 | Chat and actions | POST `/ai/chat`, `/ai/summary`, `/ai/explain-concept`, `/ai/generate-flashcards`, `/ai/generate-quiz` · GET or DELETE `/ai/chat-history/:documentId` · GET `/ai/notes/:documentId` · PATCH `/ai/notes/:id` |

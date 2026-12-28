@@ -1,5 +1,6 @@
 import { createHash, randomBytes } from 'node:crypto'
-import { verifiedIdentity, resetMail, mailReady, MailError } from '../services/account.js'
+import { verifiedIdentity, resetMail, mailReady, logMailFailure, passwordNotice } from '../services/account.js'
+import { sendCode, consumeCode } from '../services/verification.js'
 import { env } from '../config/index.js'
 import { z } from 'zod'
 import sharp from 'sharp'
@@ -49,6 +50,19 @@ export async function googlePreview(req, res) {
   res.json({ email, name: name.length >= 2 ? name : '' })
 }
 
+export async function registrationCode(req, res) {
+  const { email } = info.pick({ email: true }).parse(req.body)
+  await sendCode(email, 'register')
+  res.sendStatus(204)
+}
+
+export async function changeEmailCode(req, res) {
+  const { email } = info.pick({ email: true }).parse(req.body)
+  check(!req.user.googleSub && email !== req.user.email, 400, 'Choose a different, editable email.')
+  await sendCode(email, 'change-' + req.user.id)
+  res.sendStatus(204)
+}
+
 export async function register(req, res) {
   const data = info.extend({
     password, confirmPassword: password, credential: googleCredential.optional(),
@@ -61,6 +75,8 @@ export async function register(req, res) {
     check(!(await User.exists({ googleSub: identity.googleSub })), 409,
       'This Google account is already registered. Please sign in.')
     Object.assign(googleFields, { googleSub: identity.googleSub }, identity.picture)
+  } else {
+    await consumeCode(data.email, 'register', req.body.emailCode)
   }
   check(!(await User.exists({ email: data.email })), 409, 'You are already registered')
   const user = await User.create({
@@ -107,6 +123,7 @@ export async function updateProfile(req, res) {
       throw new Problem(400, 'Choose a valid JPG, PNG or WebP image under 20 megapixels.')
     }
   }
+  if (changingEmail) await consumeCode(data.email, 'change-' + req.user.id, req.body.emailCode)
   const updated = check(await User.findOneAndUpdate(
     { _id: req.user.id, version: req.user.version, email: req.user.email,
       ...(changingEmail && { googleSub: { $exists: false } }) },
@@ -131,6 +148,7 @@ export async function changePassword(req, res) {
   )
   session(res, user)
   res.sendStatus(204)
+  await passwordNotice(user.email)
 }
 export async function logout(req, res) {
   await User.updateOne({ _id: req.user.id, version: req.user.version }, { $inc: { version: 1 } })
@@ -193,7 +211,7 @@ export async function forgotPassword(req, res) {
     await resetMail(email, token)
   } catch (error) {
     // Log only our own failure category. Provider messages can include recipient details.
-    console.error('Reset email delivery failed.', error instanceof MailError ? error.message : 'Check mail settings and availability.')
+    logMailFailure('Reset', error)
     await User.updateOne({ _id: target._id, resetDigest }, { $unset: clearReset })
       .catch(() => console.error('Reset token cleanup failed.'))
   }
@@ -203,11 +221,12 @@ export async function resetPassword(req, res) {
     newPassword: password, confirmPassword: password }).parse(req.body)
   check(data.newPassword === data.confirmPassword, 400, 'Passwords do not match.')
   const hashed = await bcrypt.hash(data.newPassword, 12)
-  const result = await User.updateOne(
+  const result = await User.findOneAndUpdate(
     { resetDigest: digest(data.token), resetExpires: { $gt: new Date() } },
     { $set: { password: hashed, passwordEnabled: true }, $inc: { version: 1 }, $unset: clearReset },
-  )
-  check(result.modifiedCount === 1, 400, 'This link has expired or was already used. Request another link.')
+  ).select('email').lean()
+  check(result, 400, 'This link has expired or was already used. Request another link.')
   clear(res)
   res.sendStatus(204)
+  await passwordNotice(result.email)
 }

@@ -1,4 +1,4 @@
-# LearnAI 0.1.8 PDF upload recovery
+# LearnAI 0.1.9 PDF upload recovery
 
 This release includes the isolated PDF reader and automatic retries. Install the whole project using START-HERE.txt.
 

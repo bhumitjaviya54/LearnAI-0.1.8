@@ -44,6 +44,7 @@ test('Brevo uses the transactional HTTPS endpoint and sends the reset link to on
   assert.deepEqual(body.sender, { name: 'LearnAI', email: env.BREVO_FROM })
   assert.deepEqual(body.to, [{ email: recipient }])
   assert.match(body.subject, /password/)
+  assert.deepEqual(body.tags, ['learnai-reset'])
   assert.ok(body.textContent.includes('https://study.example.org/reset-password#' + token))
   assert.match(body.textContent, /15 minutes/)
   assert.ok(!options.body.includes(env.BREVO_API_KEY))
@@ -62,4 +63,17 @@ test('Brevo rejects missing receipts, network and provider failures without leak
   for (let i = 0; i < expected; i++)
     await assert.rejects(resetMail(recipient, 'example'), e => e instanceof MailError && !e.message.includes('private'))
   assert.equal(send.mock.callCount(), expected)
+})
+
+test('Auto recognizes Brevo-only setups and keeps existing provider choices', t => {
+  const original = { ...env }
+  t.after(() => Object.assign(env, original))
+  Object.assign(env, { MAIL_PROVIDER: 'auto', RESEND_API_KEY: '', RESEND_FROM: '',
+    SMTP_USER: '', SMTP_PASS: '', SMTP_FROM: '' })
+  assert.equal(mailProvider(), 'brevo')
+  assert.equal(mailReady(), true)
+  env.SMTP_USER = 'legacy'
+  assert.equal(mailProvider(), 'smtp')
+  env.MAIL_PROVIDER = 'brevo'
+  assert.equal(mailProvider(), 'brevo')
 })

@@ -1,6 +1,6 @@
 {
   "name": "learnai-api",
-  "version": "0.1.8",
+  "version": "0.1.9",
   "type": "module",
   "private": true,
   "engines": {
@@ -12,7 +12,8 @@
     "test": "node --test test/*.test.js",
     "test:browser": "node test/browser.js",
     "check:gemini": "node scripts/check-gemini.js",
-    "check:mail": "node scripts/check-mail.js"
+    "check:mail": "node scripts/check-mail.js",
+    "test:delivery": "node scripts/test-delivery.js"
   },
   "dependencies": {
     "bcryptjs": "^3.0.3",
@@ -32,7 +33,7 @@
     "zod": "^4.6.7"
   },
   "devDependencies": {
-    "mongodb-memory-server-core": "^12.1.0",
+    "mongodb-memory-server-core": "12.1.0",
     "pdf-lib": "^1.17.1",
     "playwright-core": "^1.66.1",
     "supertest": "^7.3.2"

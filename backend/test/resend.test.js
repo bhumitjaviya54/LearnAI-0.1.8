@@ -5,7 +5,7 @@ import { randomBytes, createHash } from 'node:crypto'
 Object.assign(process.env, {
   NODE_ENV: 'production', CLIENT_URL: 'https://study.example.org',
   JWT_SECRET: randomBytes(48).toString('hex'), MONGO_URI: 'mongodb://localhost/test',
-  MAIL_PROVIDER: 'resend', RESEND_API_KEY: 'test-only', RESEND_FROM: 'study@example.org',
+  BREVO_API_KEY: '', BREVO_FROM: '', MAIL_PROVIDER: 'resend', RESEND_API_KEY: 'test-only', RESEND_FROM: 'study@example.org',
   SMTP_HOST: 'smtp.example.org', SMTP_USER: 'demo', SMTP_PASS: 'test', SMTP_FROM: 'demo@example.org',
 })
 const { env } = await import('../config/index.js')

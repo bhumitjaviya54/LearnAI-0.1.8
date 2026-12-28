@@ -28,6 +28,24 @@ function loadClient() {
   return client
 }
 
+// One GIS client per document. Render new buttons without replacing the nonce or callback.
+let setup, current, consumed = false
+export function consumeGoogleChallenge() { consumed = true }
+function getGoogle() {
+  if (!setup) setup = (async () => {
+    const { clientId, nonce } = await api.get('/auth/google/config', { timeout: 15000 })
+    if (!clientId || !nonce) throw Error('Google sign-in is unavailable.')
+    const google = await loadClient()
+    if (!google) { client = undefined; throw Error('Unable to load Google sign-in.') }
+    google.initialize({
+      client_id: clientId, nonce, auto_select: false,
+      callback: response => current?.(response.credential),
+    })
+    return { google, expires: Date.now() + 9 * 60000 }
+  })().catch(error => { setup = undefined; throw error })
+  return setup
+}
+
 export default function GoogleSignIn({ onCredential, busy, dark }) {
   const host = useRef(null)
   const callback = useRef(onCredential)
@@ -38,17 +56,23 @@ export default function GoogleSignIn({ onCredential, busy, dark }) {
     let active = true
     setError('')
     const el = host.current
+    let timer
+    if (consumed) {
+      // Returning to authentication after signing out needs a fresh, server-bound nonce.
+      window.location.reload()
+      return
+    }
+    const handle = credential => callback.current(credential)
+    current = handle
     async function initialize() {
-      const { clientId, nonce } = await api.get('/auth/google/config', { timeout: 10000 })
+      const { google, expires } = await getGoogle()
       if (!active) return
-      if (!clientId) throw Error('Google sign-in is unavailable. The server needs GOOGLE_CLIENT_ID.')
-      const google = await loadClient()
-      if (!active) return
-      if (!google) throw Error('Unable to load Google sign-in.')
-      google.initialize({
-        client_id: clientId, nonce, auto_select: false,
-        callback: (response) => { if (active) callback.current(response.credential) },
-      })
+      const expired = () => {
+        setError('Google sign-in expired. Refresh this page to try again.')
+        if (current === handle) current = undefined
+      }
+      if (Date.now() >= expires) return expired()
+      timer = setTimeout(expired, expires - Date.now())
       google.renderButton(el, {
         type: 'standard', text: 'continue_with', shape: 'rectangular', size: 'large',
         theme: dark ? 'filled_black' : 'outline', width: Math.min(el.clientWidth, 400),
@@ -56,7 +80,7 @@ export default function GoogleSignIn({ onCredential, busy, dark }) {
       })
     }
     initialize().catch((e) => { if (active) setError(e.message) })
-    return () => { active = false; el.replaceChildren() }
+    return () => { active = false; clearTimeout(timer); if (current === handle) current = undefined; el.replaceChildren() }
   }, [retry, dark])
   return (
     <>
@@ -66,7 +90,7 @@ export default function GoogleSignIn({ onCredential, busy, dark }) {
         {error && <>
           <button type="button" className="btn secondary w-full" disabled>Continue with Google</button>
           <p className="fine text-center mt-2">{error}{' '}
-            <button className="link" type="button" onClick={() => { setError(''); setRetry((v) => v + 1) }}>
+            <button className="link" type="button" onClick={() => { if (error.includes('expired')) return window.location.reload(); setError(''); setRetry((v) => v + 1) }}>
               Retry
             </button>
           </p>
