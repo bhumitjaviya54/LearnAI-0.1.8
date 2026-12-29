@@ -1,7 +1,6 @@
 import { useState, useEffect } from 'react'
 import { Link } from 'react-router-dom'
 import { ArrowRight, Sun, Moon } from 'lucide-react'
-import { motion } from 'framer-motion'
 import { Brand, Button, Password, Icon } from '../components/UI'
 import EmailCode from '../components/EmailCode'
 import { useApp } from '../context/AppContext'
@@ -9,7 +8,7 @@ import { api } from '../services/api'
 import GoogleSignIn, { consumeGoogleChallenge } from '../components/GoogleSignIn'
 import tutor from '../assets/tutor.svg'
 export default function Auth({ mode = 'login' }) {
-  const { setUser, dark, toggle } = useApp()
+  const { setUser, dark, toggle, connecting, problem, retryConnection } = useApp()
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
   const [link, setLink] = useState(null)
@@ -44,7 +43,7 @@ export default function Auth({ mode = 'login' }) {
     : ['Welcome back', 'Sign in to your LearnAI workspace.', 'Sign in']
 
   async function google(credential, password) {
-    if (busy) return
+    if (connecting || busy) return
     setBusy(true)
     setError('')
     try {
@@ -64,7 +63,7 @@ export default function Auth({ mode = 'login' }) {
   }
   async function submit(event) {
     event.preventDefault()
-    if (busy || done || invalid) return
+    if (connecting || busy || done || invalid) return
     const form = Object.fromEntries(new FormData(event.currentTarget))
     if (link) return google(link.credential, form.password)
     if ((register || reset) && (reset ? form.newPassword : form.password) !== form.confirmPassword)
@@ -97,12 +96,10 @@ export default function Auth({ mode = 'login' }) {
       <div className="auth-art">
         <Brand />
         <div className="text-center">
-          <motion.img
-            initial={{ opacity: 0, y: 15 }}
-            animate={{ opacity: 1, y: 0 }}
+          <img
             src={tutor}
             alt=""
-            className="w-full max-w-md mx-auto"
+            className="w-full max-w-md mx-auto motion-safe:animate-[show_300ms_ease-out]"
           />
           <h1>
             Turn your PDFs into
@@ -166,7 +163,7 @@ export default function Auth({ mode = 'login' }) {
                   required
                 />
               </label>
-              {register && !signup && <EmailCode key={mailbox} busy={busy} />}
+              {register && !signup && <EmailCode key={mailbox} busy={busy || connecting} />}
               {!forgot && (
                 <Password
                   label={signup ? 'Choose a LearnAI password' : 'Password'}
@@ -179,7 +176,17 @@ export default function Auth({ mode = 'login' }) {
               Forgot password?
             </Link>}
             {error && <p className="error" role="alert">{error}</p>}
-            <Button busy={busy} className="mt-1">
+            {connecting && (problem ? (
+              <p className="error text-center" role="alert">
+                Couldn’t connect to LearnAI.{' '}
+                <button type="button" className="link" onClick={retryConnection}>Retry</button>
+              </p>
+            ) : (
+              <p className="fine text-center" role="status">
+                Connecting to LearnAI. You can fill in the form while we retry automatically.
+              </p>
+            ))}
+            <Button busy={busy} disabled={connecting} className="mt-1">
               {action}<ArrowRight size={17} />
             </Button>
           </>}
@@ -188,7 +195,10 @@ export default function Auth({ mode = 'login' }) {
               {signup ? 'Use another account' : 'Cancel'}
             </button>
           : (login || register) ? <>
-            <GoogleSignIn dark={dark} busy={busy} onCredential={google} />
+            {connecting ? <>
+              <div className="auth-divider">OR</div>
+              <button type="button" className="btn secondary w-full" disabled>Continue with Google</button>
+            </> : <GoogleSignIn dark={dark} busy={busy} onCredential={google} />}
             <p className="text-center text-sm">
               {register ? 'Already have an account?' : 'New to LearnAI?'}{' '}
               <Link className="link" to={register ? '/login' : '/register'}>

@@ -11,6 +11,8 @@ export default defineConfig({
   build: {
     rollupOptions: {
       output: {
+        // Keep shared React dependencies out of the lazy reader and chart bundles.
+        onlyExplicitManualChunks: true,
         manualChunks(id) {
           if (id.includes('/axios/')) return 'http'
           if (id.includes('pdfjs-dist') || id.includes('/react-pdf/')) return 'reader'

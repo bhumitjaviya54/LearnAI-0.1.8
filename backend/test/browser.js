@@ -136,12 +136,27 @@ try {
     assert.ok(overflow <= 0, 'Unexpected horizontal overflow of ' + overflow + ' pixels')
   }
   let startupRequests = 0
-  await page.route(origin + '/api/auth/profile', route => ++startupRequests === 1 ? route.abort() : route.continue())
-  await page.goto(origin + '/login')
+  const startup = Promise.withResolvers()
+  await page.route(origin + '/api/auth/profile', async route => {
+    if (++startupRequests === 1) return route.abort()
+    await startup.promise
+    await route.continue()
+  })
+  await page.goto(origin + '/')
   await page.getByText(/retry automatically/).waitFor()
+  await fill('email', 'typing@example.org')
+  const signIn = page.getByRole('button', { name: 'Sign in', exact: true })
+  assert.ok(await signIn.isDisabled())
+  assert.equal(await page.getByRole('navigation').count(), 0)
+  assert.equal(await page.evaluate(() => performance.getEntriesByType('resource')
+    .some(entry => /\/assets\/(reader|charts)-/.test(entry.name))), false)
   await button('Change theme')
   await button('Change theme')
+  startup.resolve()
+  await page.getByText(/retry automatically/).waitFor({ state: 'hidden' })
   assert.equal(startupRequests, 2)
+  assert.ok(await signIn.isEnabled())
+  assert.equal(await page.locator('input[name=email]').inputValue(), 'typing@example.org')
   await button('Continue with Google')
   await page.getByRole('alert').filter({ hasText: 'Create an account first' }).waitFor()
   assert.equal(deniedCount, 1)
@@ -162,6 +177,18 @@ try {
   await fill('confirmPassword', 'browser_test_1')
   await button('Create account')
   await page.getByText('Quick actions').waitFor()
+  // A returning user still reaches the requested private URL after a slow profile check.
+  const resume = Promise.withResolvers()
+  await page.route(origin + '/api/auth/profile', async route => {
+    await resume.promise
+    await route.continue()
+  }, { times: 1 })
+  await page.goto(origin + '/?resume=1')
+  await page.getByText(/retry automatically/).waitFor()
+  assert.equal(await page.getByRole('navigation').count(), 0)
+  resume.resolve()
+  await page.getByText('Quick actions').waitFor()
+  assert.equal(page.url(), origin + '/?resume=1')
   await width()
   await button('Upload document')
   const bytes = await pdf()
